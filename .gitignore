@@ -11,6 +11,9 @@ __pycache__/
 dist/
 build/
 .eggs/
+.coverage
+htmlcov/
+coverage.xml
 
 # IDE
 .vscode/
