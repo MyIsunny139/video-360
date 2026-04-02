@@ -1,0 +1,33 @@
+{
+    "cameras": {
+        "front": {
+            "device_id": 0,
+            "fov_degrees": 220,
+            "resolution": [1920, 1080]
+        },
+        "rear": {
+            "device_id": 1,
+            "fov_degrees": 220,
+            "resolution": [1920, 1080]
+        }
+    },
+    "calibration": {
+        "checkerboard_size": [9, 6],
+        "square_size_mm": 25.0,
+        "num_samples": 30,
+        "calibration_file": "config/calibration_data.npz"
+    },
+    "stitching": {
+        "output_width": 3840,
+        "output_height": 1920,
+        "blend_width_ratio": 0.05,
+        "projection": "equirectangular"
+    },
+    "output": {
+        "display": true,
+        "record": false,
+        "record_path": "output/panorama.mp4",
+        "record_fps": 30,
+        "record_codec": "mp4v"
+    }
+}

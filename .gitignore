@@ -1,0 +1,21 @@
+# 输出文件
+output/
+
+# 标定数据
+config/calibration_data.npz
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# IDE
+.vscode/
+.idea/
+
+# 虚拟环境
+venv/
+.venv/
