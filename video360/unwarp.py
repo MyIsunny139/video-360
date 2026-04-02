@@ -36,7 +36,7 @@ class FisheyeUnwarper:
         """
         self.K = K
         self.D = D
-        self.fov_rad = np.radians(fov_degrees)
+        self.fov_degrees = fov_degrees
         self.input_size = input_size
         self.output_width = output_width
         self.output_height = output_height
@@ -53,17 +53,16 @@ class FisheyeUnwarper:
         out_h = self.output_height
 
         # 等距柱状投影中的经纬度范围
-        # 经度: 此半球覆盖 [-fov/2, fov/2]
+        # 经度: 完整 360° 范围 [-pi, pi]，超出摄像头 FOV 的区域将由掩码过滤为黑色
         # 纬度: [-pi/2, pi/2]
-        half_fov = self.fov_rad / 2.0
 
         # 生成网格
         u = np.arange(out_w, dtype=np.float64)
         v = np.arange(out_h, dtype=np.float64)
         u_grid, v_grid = np.meshgrid(u, v)
 
-        # 映射到经纬度
-        longitude = (u_grid / out_w - 0.5) * 2.0 * half_fov  # [-half_fov, half_fov]
+        # 映射到经纬度（完整 360° 范围，与拼接器坐标系一致）
+        longitude = (u_grid / out_w - 0.5) * 2.0 * np.pi  # [-pi, pi]
         latitude = (0.5 - v_grid / out_h) * np.pi  # [pi/2, -pi/2]
 
         # 球面坐标 -> 3D方向向量

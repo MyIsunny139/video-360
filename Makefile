@@ -1,7 +1,7 @@
-.PHONY: help install dev lint format typecheck test test-cov clean run-demo
+.PHONY: help install dev lint format typecheck test test-cov clean run-demo run-calibrate run-preview run-gui
 
 help:           ## 显示帮助
-	@findstr /R "^[a-zA-Z_-]*:.*##" Makefile
+	@grep -E '^[a-zA-Z_-]+:.*##' Makefile | sort
 
 install:        ## 安装项目依赖
 	pip install -r requirements.txt
@@ -27,14 +27,11 @@ test-cov:       ## 运行测试 + 覆盖率报告
 	pytest --cov=video360 --cov-report=term-missing --cov-report=html
 
 clean:          ## 清理构建产物
-	if exist build rmdir /s /q build
-	if exist dist rmdir /s /q dist
-	if exist *.egg-info rmdir /s /q *.egg-info
-	if exist htmlcov rmdir /s /q htmlcov
-	if exist .mypy_cache rmdir /s /q .mypy_cache
-	if exist .pytest_cache rmdir /s /q .pytest_cache
-	if exist .ruff_cache rmdir /s /q .ruff_cache
-	for /r %%d in (__pycache__) do @if exist "%%d" rmdir /s /q "%%d"
+	rm -rf build dist *.egg-info htmlcov .mypy_cache .pytest_cache .ruff_cache
+	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+
+run-gui:        ## 启动图形界面
+	python -m video360 gui
 
 run-demo:       ## 运行演示模式
 	python -m video360 demo

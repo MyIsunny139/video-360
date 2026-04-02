@@ -48,7 +48,11 @@ class DualCameraCapture:
 
     def open(self) -> None:
         self.front.open()
-        self.rear.open()
+        try:
+            self.rear.open()
+        except Exception:
+            self.front.release()
+            raise
 
     def read(self) -> tuple[np.ndarray, np.ndarray]:
         return self.front.read(), self.rear.read()

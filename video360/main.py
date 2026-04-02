@@ -76,6 +76,7 @@ def cmd_preview(config: AppConfig) -> None:
         output_width=stitch_cfg.output_width,
         output_height=stitch_cfg.output_height,
         blend_width_ratio=stitch_cfg.blend_width_ratio,
+        front_fov_degrees=config.front_camera.fov_degrees,
     )
 
     # 打开摄像头
@@ -99,6 +100,7 @@ def cmd_preview(config: AppConfig) -> None:
     logger.info("开始全景预览 (按 'q' 退出, 按 's' 截图)")
     frame_count = 0
     fps_timer = time.time()
+    fps = 0.0
 
     try:
         while True:
@@ -118,8 +120,6 @@ def cmd_preview(config: AppConfig) -> None:
                 fps = frame_count / elapsed
                 frame_count = 0
                 fps_timer = time.time()
-            else:
-                fps = 0
 
             if config.output.display:
                 # 缩小显示以适合屏幕
@@ -198,6 +198,7 @@ def cmd_demo(config: AppConfig) -> None:
         output_width=w,
         output_height=h,
         blend_width_ratio=stitch_cfg.blend_width_ratio,
+        front_fov_degrees=config.front_camera.fov_degrees,
     )
     panorama = stitcher.stitch(front_img, rear_img)
 
@@ -249,7 +250,7 @@ def main():
     if args.command == "gui":
         from .gui import launch_gui
 
-        launch_gui()
+        launch_gui(args.config)
         return
 
     if args.command == "calibrate":

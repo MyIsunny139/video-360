@@ -49,13 +49,14 @@ class TextHandler(logging.Handler):
 class Video360App:
     """Video-360 全景拼接系统 GUI"""
 
-    def __init__(self, root: tk.Tk):
+    def __init__(self, root: tk.Tk, config_path: str | None = None):
         self.root = root
         self.root.title("Video-360 全景拼接系统")
         self.root.geometry("1280x800")
         self.root.minsize(960, 640)
 
         # 状态
+        self._config_path = config_path
         self.config: AppConfig | None = None
         self._preview_running = False
         self._preview_thread: threading.Thread | None = None
@@ -63,6 +64,7 @@ class Video360App:
         self._writer: cv2.VideoWriter | None = None
         self._capture: DualCameraCapture | None = None
         self._current_panorama: np.ndarray | None = None
+        self._frame_pending = False  # 节流标志，防止显示队列无界增长
 
         self._build_ui()
         self._setup_logging()
@@ -163,9 +165,9 @@ class Video360App:
         # --- 标定参数 ---
         grp3 = ttk.LabelFrame(frame, text="标定参数", padding=6)
         grp3.pack(fill=tk.X, pady=(0, 6))
-        self._cfg_vars["board_rows"] = self._add_spin(grp3, "棋盘格行数", 9, 3, 20)
-        self._cfg_vars["board_cols"] = self._add_spin(grp3, "棋盘格列数", 6, 3, 20)
-        self._cfg_vars["square_mm"] = self._add_entry(grp3, "方格尺寸(mm)", "25.0")
+        self._cfg_vars["board_rows"] = self._add_spin(grp3, "棋盘格行数", 11, 3, 20)
+        self._cfg_vars["board_cols"] = self._add_spin(grp3, "棋盘格列数", 8, 3, 20)
+        self._cfg_vars["square_mm"] = self._add_entry(grp3, "方格尺寸(mm)", "15.0")
         self._cfg_vars["num_samples"] = self._add_spin(grp3, "采集帧数", 30, 5, 100)
 
         # --- 拼接输出 ---
@@ -318,9 +320,9 @@ class Video360App:
     # ===================================================================
     def _load_default_config(self):
         try:
-            self.config = load_config()
+            self.config = load_config(self._config_path)
             self._config_to_ui()
-            logger.info("已加载默认配置")
+            logger.info("已加载配置" if self._config_path else "已加载默认配置")
         except Exception as e:
             logger.error(f"加载默认配置失败: {e}")
 
@@ -435,7 +437,11 @@ class Video360App:
                     checkerboard_size=(v["board_rows"].get(), v["board_cols"].get()),
                     square_size_mm=float(v["square_mm"].get()),
                     num_samples=v["num_samples"].get(),
-                    calibration_file="config/calibration_data.npz",
+                    calibration_file=(
+                        self.config.calibration.calibration_file
+                        if self.config
+                        else "config/calibration_data.npz"
+                    ),
                 ),
                 stitching=StitchingConfig(
                     output_width=v["out_w"].get(),
@@ -577,6 +583,7 @@ class Video360App:
                 output_width=stitch_cfg.output_width,
                 output_height=stitch_cfg.output_height,
                 blend_width_ratio=stitch_cfg.blend_width_ratio,
+                front_fov_degrees=config.front_camera.fov_degrees,
             )
 
             capture = DualCameraCapture(config.front_camera, config.rear_camera)
@@ -612,8 +619,10 @@ class Video360App:
                     fps_timer = time.time()
                     self.root.after(0, lambda f=fps: self._fps_var.set(f"FPS: {f:.1f}"))
 
-                # 更新画布
-                self.root.after(0, self._display_frame, panorama)
+                # 更新画布（节流：仅在上一帧已渲染完成后才排队新帧）
+                if not self._frame_pending:
+                    self._frame_pending = True
+                    self.root.after(0, self._display_frame, panorama)
 
         except Exception as e:
             logger.error(f"预览错误: {e}")
@@ -629,6 +638,7 @@ class Video360App:
 
     def _display_frame(self, frame: np.ndarray):
         """在 Canvas 上显示一帧全景图（主线程调用）"""
+        self._frame_pending = False
         if not self._preview_running:
             return
         try:
@@ -761,6 +771,7 @@ class Video360App:
             output_width=w,
             output_height=h,
             blend_width_ratio=stitch_cfg.blend_width_ratio,
+            front_fov_degrees=self.config.front_camera.fov_degrees,
         )
         panorama = stitcher.stitch(front_img, rear_img)
         self._current_panorama = panorama
@@ -828,8 +839,8 @@ class Video360App:
         self.root.destroy()
 
 
-def launch_gui():
+def launch_gui(config_path: str | None = None):
     """启动 GUI"""
     root = tk.Tk()
-    Video360App(root)
+    Video360App(root, config_path=config_path)
     root.mainloop()

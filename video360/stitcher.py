@@ -15,16 +15,24 @@ class PanoramaStitcher:
     使用多频带融合(Laplacian blending)消除拼接缝。
     """
 
-    def __init__(self, output_width: int, output_height: int, blend_width_ratio: float = 0.05):
+    def __init__(
+        self,
+        output_width: int,
+        output_height: int,
+        blend_width_ratio: float = 0.05,
+        front_fov_degrees: float = 220.0,
+    ):
         """
         Args:
             output_width: 最终全景图宽度
             output_height: 最终全景图高度
             blend_width_ratio: 融合带宽度占总宽度的比例
+            front_fov_degrees: 前摄像头视场角（度），用于计算融合区域
         """
         self.output_width = output_width
         self.output_height = output_height
         self.blend_width = max(1, int(output_width * blend_width_ratio))
+        self.front_fov_degrees = front_fov_degrees
 
         # 预计算融合权重掩码
         self._blend_mask = self._build_blend_mask()
@@ -43,8 +51,8 @@ class PanoramaStitcher:
         # 前摄像头权重: 中间为1，向两边渐变到0
         mask = np.zeros((h, w), dtype=np.float32)
 
-        # 前摄像头覆盖范围: 大约中间 220/360 的比例
-        front_span = int(w * 220.0 / 360.0)
+        # 前摄像头覆盖范围: 基于实际 FOV 占 360° 的比例
+        front_span = int(w * self.front_fov_degrees / 360.0)
         front_start = (w - front_span) // 2
         front_end = front_start + front_span
 
@@ -78,9 +86,9 @@ class PanoramaStitcher:
         front = cv2.resize(front_equirect, (w, h), interpolation=cv2.INTER_LINEAR)
         rear = cv2.resize(rear_equirect, (w, h), interpolation=cv2.INTER_LINEAR)
 
-        # 后摄像头图需要水平翻转并平移180°（放到全景图的左右两端）
+        # 后摄像头图平移180°（放到全景图的左右两端）
+        # 展开器已在投影数学中正确处理坐标变换，无需额外水平翻转
         rear_shifted = np.roll(rear, w // 2, axis=1)
-        rear_shifted = cv2.flip(rear_shifted, 1)
 
         # 融合
         mask_3ch = self._blend_mask[:, :, np.newaxis]
@@ -108,7 +116,6 @@ class PanoramaStitcher:
         rear = cv2.resize(rear_equirect, (w, h), interpolation=cv2.INTER_LINEAR)
 
         rear_shifted = np.roll(rear, w // 2, axis=1)
-        rear_shifted = cv2.flip(rear_shifted, 1)
 
         mask = self._blend_mask
 

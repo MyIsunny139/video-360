@@ -12,8 +12,8 @@
         }
     },
     "calibration": {
-        "checkerboard_size": [9, 6],
-        "square_size_mm": 25.0,
+        "checkerboard_size": [11, 8],
+        "square_size_mm": 15.0,
         "num_samples": 30,
         "calibration_file": "config/calibration_data.npz"
     },
