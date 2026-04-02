@@ -223,6 +223,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 使用示例:
+  python -m video360 gui                                      # 图形界面
   python -m video360 calibrate                                # 实时标定
   python -m video360 calibrate-images --front ./f --rear ./r  # 离线标定
   python -m video360 preview                                  # 实时全景预览
@@ -231,7 +232,7 @@ def main():
     )
     parser.add_argument(
         "command",
-        choices=["calibrate", "calibrate-images", "preview", "demo"],
+        choices=["calibrate", "calibrate-images", "preview", "demo", "gui"],
         help="要执行的命令",
     )
     parser.add_argument("-c", "--config", default=None, help="配置文件路径")
@@ -244,6 +245,12 @@ def main():
 
     if args.record:
         config.output.record = True
+
+    if args.command == "gui":
+        from .gui import launch_gui
+
+        launch_gui()
+        return
 
     if args.command == "calibrate":
         cmd_calibrate(config)
