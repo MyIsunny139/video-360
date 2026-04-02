@@ -22,8 +22,7 @@ class FisheyeCalibrator:
         # 准备3D世界坐标点
         self.obj_point = np.zeros((self.board_rows * self.board_cols, 1, 3), dtype=np.float64)
         self.obj_point[:, 0, :2] = (
-            np.mgrid[0 : self.board_rows, 0 : self.board_cols].T.reshape(-1, 2)
-            * self.square_size
+            np.mgrid[0 : self.board_rows, 0 : self.board_cols].T.reshape(-1, 2) * self.square_size
         )
 
     def calibrate_from_camera(self, cap: cv2.VideoCapture) -> dict:
@@ -153,7 +152,7 @@ class FisheyeCalibrator:
             + cv2.fisheye.CALIB_FIX_SKEW
         )
 
-        rms, K, D, rvecs, tvecs = cv2.fisheye.calibrate(
+        rms, K, D, _rvecs, _tvecs = cv2.fisheye.calibrate(
             obj_points,
             img_points,
             img_shape,

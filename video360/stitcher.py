@@ -84,8 +84,9 @@ class PanoramaStitcher:
 
         # 融合
         mask_3ch = self._blend_mask[:, :, np.newaxis]
-        panorama = (front.astype(np.float32) * mask_3ch +
-                    rear_shifted.astype(np.float32) * (1.0 - mask_3ch))
+        panorama = front.astype(np.float32) * mask_3ch + rear_shifted.astype(np.float32) * (
+            1.0 - mask_3ch
+        )
 
         return panorama.astype(np.uint8)
 

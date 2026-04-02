@@ -72,10 +72,6 @@ class FisheyeUnwarper:
         z = np.cos(latitude) * np.cos(longitude)
 
         # 3D方向 -> 鱼眼图像坐标（使用equidistant投影模型）
-        # theta = arccos(z / r), 但这里直接用 atan2
-        r_3d = np.sqrt(x**2 + y**2)
-        theta = np.arctan2(r_3d, z)  # 与光轴的夹角
-
         # 鱼眼equidistant模型: r_fish = f * theta
         # 但我们有标定参数，使用 cv2.fisheye 反投影更精确
         # 简化做法: 使用标定参数的 undistortPoints 反向计算

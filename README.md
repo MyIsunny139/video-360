@@ -6,8 +6,9 @@
 
 ```
 video-360/
+├── .github/workflows/ci.yml  # GitHub Actions CI
 ├── config/
-│   └── default.json          # 默认配置
+│   └── default.json           # 默认配置
 ├── video360/
 │   ├── __init__.py
 │   ├── __main__.py            # python -m video360 入口
@@ -17,11 +18,11 @@ video-360/
 │   ├── calibration.py         # 鱼眼标定
 │   ├── unwarp.py              # 鱼眼展开 → 等距柱状投影
 │   └── stitcher.py            # 全景拼接 & 融合
-├── tests/
-│   ├── test_config.py
-│   └── test_stitcher.py
+├── tests/                     # 单元测试
 ├── output/                    # 输出目录（自动创建）
-├── pyproject.toml
+├── .pre-commit-config.yaml    # Pre-commit 钩子
+├── Makefile                   # 常用命令入口
+├── pyproject.toml             # 项目元数据 & 工具链配置
 ├── requirements.txt
 └── README.md
 ```
@@ -92,6 +93,58 @@ python -m video360 demo
 ## 运行测试
 
 ```bash
-pip install pytest
-pytest
+pytest                              # 运行测试
+pytest --cov=video360 --cov-report=term-missing  # 覆盖率
+```
+
+## 开发工作流
+
+### 初始化开发环境
+
+```bash
+pip install -e ".[dev]"    # 安装项目 + 开发依赖
+pre-commit install         # 安装 Git 提交钩子
+# 或一步到位:
+make dev
+```
+
+### 日常命令 (Makefile)
+
+| 命令 | 说明 |
+|------|------|
+| `make dev` | 安装开发环境 + pre-commit |
+| `make lint` | Ruff 代码检查 |
+| `make format` | Ruff 自动格式化 |
+| `make typecheck` | Mypy 类型检查 |
+| `make test` | 运行测试 |
+| `make test-cov` | 测试 + HTML 覆盖率报告 |
+| `make run-demo` | 运行演示模式 |
+
+### CI/CD
+
+推送到 `main` / `develop` 分支或提 PR 时自动触发:
+- **Lint** — Ruff 检查 + 格式验证
+- **Test** — Python 3.9 / 3.11 / 3.12 矩阵测试 + 覆盖率
+- **Typecheck** — Mypy 类型检查
+
+### Git 分支约定
+
+| 分支 | 用途 |
+|------|------|
+| `main` | 稳定版本 |
+| `develop` | 开发集成 |
+| `feature/*` | 新功能分支 |
+| `fix/*` | 修复分支 |
+
+### 提交信息规范
+
+使用 [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+feat: 新增XX功能
+fix: 修复XX问题
+refactor: 重构XX模块
+test: 补充XX测试
+docs: 更新文档
+chore: 构建/工具链变更
 ```

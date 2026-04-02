@@ -1,12 +1,11 @@
 """配置模块单元测试"""
 
 import json
-import tempfile
 from pathlib import Path
 
 import pytest
 
-from video360.config import load_config, AppConfig
+from video360.config import AppConfig, load_config
 
 
 @pytest.fixture

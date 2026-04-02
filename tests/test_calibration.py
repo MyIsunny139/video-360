@@ -1,6 +1,5 @@
 """标定模块单元测试"""
 
-import tempfile
 from pathlib import Path
 
 import numpy as np

@@ -1,8 +1,8 @@
 """配置管理模块 - 加载和验证项目配置"""
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
-from dataclasses import dataclass, field
 
 
 @dataclass
@@ -55,7 +55,7 @@ def load_config(config_path: str | None = None) -> AppConfig:
     if not path.exists():
         raise FileNotFoundError(f"配置文件不存在: {config_path}")
 
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         raw = json.load(f)
 
     front = raw["cameras"]["front"]

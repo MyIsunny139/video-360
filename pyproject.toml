@@ -1,6 +1,9 @@
 [build-system]
 requires = ["setuptools>=68.0", "wheel"]
-build-backend = "setuptools.backends._legacy:_Backend"
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["video360*"]
 
 [project]
 name = "video-360"
@@ -42,7 +45,12 @@ select = [
     "UP",  # pyupgrade
     "RUF", # ruff-specific
 ]
-ignore = ["E501"]
+ignore = [
+    "E501",    # line too long
+    "RUF001",  # 允许中文字符出现在字符串中
+    "RUF002",  # 允许中文字符出现在注释/文档中
+    "RUF003",  # 允许中文字符出现在注释中
+]
 
 [tool.ruff.lint.isort]
 known-first-party = ["video360"]

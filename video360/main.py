@@ -2,7 +2,6 @@
 
 import argparse
 import logging
-import sys
 import time
 from pathlib import Path
 
@@ -11,7 +10,7 @@ import numpy as np
 
 from .calibration import FisheyeCalibrator
 from .capture import DualCameraCapture
-from .config import load_config, AppConfig
+from .config import AppConfig, load_config
 from .stitcher import PanoramaStitcher
 from .unwarp import create_unwarper_pair
 
@@ -180,8 +179,9 @@ def cmd_demo(config: AppConfig) -> None:
         cv2.line(front_img, (0, y), (w, y), (255, 255, 255), 1)
     for x in range(0, w, 40):
         cv2.line(front_img, (x, 0), (x, h), (255, 255, 255), 1)
-    cv2.putText(front_img, "FRONT", (w // 2 - 100, h // 2),
-                cv2.FONT_HERSHEY_SIMPLEX, 2.0, (0, 255, 0), 3)
+    cv2.putText(
+        front_img, "FRONT", (w // 2 - 100, h // 2), cv2.FONT_HERSHEY_SIMPLEX, 2.0, (0, 255, 0), 3
+    )
 
     # 后摄像头: 红色调 + 网格
     rear_img[:, :, 2] = 180  # 红色通道
@@ -189,8 +189,9 @@ def cmd_demo(config: AppConfig) -> None:
         cv2.line(rear_img, (0, y), (w, y), (255, 255, 255), 1)
     for x in range(0, w, 40):
         cv2.line(rear_img, (x, 0), (x, h), (255, 255, 255), 1)
-    cv2.putText(rear_img, "REAR", (w // 2 - 80, h // 2),
-                cv2.FONT_HERSHEY_SIMPLEX, 2.0, (0, 255, 0), 3)
+    cv2.putText(
+        rear_img, "REAR", (w // 2 - 80, h // 2), cv2.FONT_HERSHEY_SIMPLEX, 2.0, (0, 255, 0), 3
+    )
 
     # 拼接
     stitcher = PanoramaStitcher(
@@ -222,10 +223,10 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 使用示例:
-  python -m video360 calibrate                          # 实时标定
-  python -m video360 calibrate-images --front ./f --rear ./r  # 离线标定  
-  python -m video360 preview                            # 实时全景预览
-  python -m video360 demo                               # 合成图像演示
+  python -m video360 calibrate                                # 实时标定
+  python -m video360 calibrate-images --front ./f --rear ./r  # 离线标定
+  python -m video360 preview                                  # 实时全景预览
+  python -m video360 demo                                     # 合成图像演示
         """,
     )
     parser.add_argument(
