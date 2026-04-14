@@ -1,5 +1,7 @@
 """GUI模块 - 基于 tkinter 的全景拼接系统图形界面"""
 
+from __future__ import annotations
+
 import json
 import logging
 import threading
@@ -144,7 +146,7 @@ class Video360App:
         frame = ttk.Frame(notebook, padding=8)
         notebook.add(frame, text="配置")
 
-        self._cfg_vars = {}
+        self._cfg_vars: dict[str, tk.IntVar | tk.StringVar] = {}
 
         # --- 前摄像头 ---
         grp = ttk.LabelFrame(frame, text="前摄像头", padding=6)

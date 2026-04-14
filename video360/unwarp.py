@@ -1,5 +1,7 @@
 """鱼眼展开模块 - 将鱼眼图像展开为等距柱状投影（Equirectangular）"""
 
+from __future__ import annotations
+
 import logging
 
 import cv2
@@ -14,6 +16,10 @@ class FisheyeUnwarper:
     针对220°视场角的鱼眼镜头，将其映射到等距柱状投影空间，
     覆盖略超过半球的范围(220°/2 = 110°)，两个摄像头
     在水平方向各自覆盖 >180°，重叠区域用于后续融合。
+
+    对于后摄像头（is_rear=True），展开器在投影前将世界坐标系绕Y轴旋转180°，
+    使后摄内容（朝后方向）正确映射到等距柱状投影的左右两端（经度±180°附近），
+    与前摄内容（中间区域）无缝拼接，无需拼接器额外平移。
     """
 
     def __init__(
@@ -24,6 +30,7 @@ class FisheyeUnwarper:
         input_size: tuple[int, int],
         output_width: int,
         output_height: int,
+        is_rear: bool = False,
     ):
         """
         Args:
@@ -31,8 +38,12 @@ class FisheyeUnwarper:
             D: 鱼眼畸变系数 4x1
             fov_degrees: 鱼眼视场角（度）
             input_size: 输入图像尺寸 (width, height)
-            output_width: 输出等距柱状投影的宽度（对应360°范围的一半）
+            output_width: 输出等距柱状投影的宽度（对应360°范围）
             output_height: 输出等距柱状投影的高度
+            is_rear: 是否为后摄像头。后摄像头面向后方(-Z)，需要将世界坐标
+                     绕Y轴旋转180°(即 x→-x, z→-z)后再投影，使后摄内容
+                     正确落在全景图边缘（经度≈±180°），消除左右翻转和
+                     180°位移问题。
         """
         self.K = K
         self.D = D
@@ -40,6 +51,7 @@ class FisheyeUnwarper:
         self.input_size = input_size
         self.output_width = output_width
         self.output_height = output_height
+        self.is_rear = is_rear
 
         # 预计算映射表
         self._map_x, self._map_y = self._build_map()
@@ -48,6 +60,11 @@ class FisheyeUnwarper:
         """构建从等距柱状投影到鱼眼图像的映射表。
 
         等距柱状投影坐标 (u, v) -> 球面坐标 (theta, phi) -> 鱼眼图像坐标 (x, y)
+
+        对于后摄像头（is_rear=True），在投影前对3D方向向量应用Y轴180°旋转：
+          (x, y, z) → (-x, y, -z)
+        这样经度=±180°（全景图边缘）对应的方向向量 z<0 → z_local>0，
+        恰好落在后摄鱼眼中心（theta≈0°），使后摄视野正确显示于全景图两端。
         """
         out_w = self.output_width
         out_h = self.output_height
@@ -65,18 +82,29 @@ class FisheyeUnwarper:
         longitude = (u_grid / out_w - 0.5) * 2.0 * np.pi  # [-pi, pi]
         latitude = (0.5 - v_grid / out_h) * np.pi  # [pi/2, -pi/2]
 
-        # 球面坐标 -> 3D方向向量
+        # 球面坐标 -> 3D方向向量（世界坐标系，前摄面向+Z）
         x = np.cos(latitude) * np.sin(longitude)
         y = -np.sin(latitude)
         z = np.cos(latitude) * np.cos(longitude)
 
-        # 3D方向 -> 鱼眼图像坐标（使用equidistant投影模型）
-        # 鱼眼equidistant模型: r_fish = f * theta
-        # 但我们有标定参数，使用 cv2.fisheye 反投影更精确
-        # 简化做法: 使用标定参数的 undistortPoints 反向计算
-
         # 球面方向向量归一化
         points_3d = np.stack([x, y, z], axis=-1).reshape(-1, 3)
+
+        # 后摄像头：面向-Z方向，需绕Y轴旋转180°变换到摄像头局部坐标系
+        # 旋转矩阵：x_local = -x_world, y_local = y_world, z_local = -z_world
+        # 结果：全景图经度=±180°（后方）→ z_local>0 → theta≈0° → 鱼眼图像中心 ✓
+        #       全景图经度=0°（前方）→ z_local<0 → theta≈π → 超出FOV → 黑色 ✓
+        if self.is_rear:
+            points_3d = points_3d.copy()
+            points_3d[:, 0] = -points_3d[:, 0]  # x → -x
+            points_3d[:, 2] = -points_3d[:, 2]  # z → -z
+
+        # Compute theta for FOV masking (must be done before projecting, using local frame)
+        # theta is the angle between the ray and the optical axis (z-axis in local frame)
+        r_local = np.sqrt(points_3d[:, 0] ** 2 + points_3d[:, 1] ** 2)
+        theta_local = np.arctan2(r_local, points_3d[:, 2])
+        half_fov_rad = np.radians(self.fov_degrees / 2.0)
+        outside_fov = (theta_local > half_fov_rad).reshape(out_h, out_w)
 
         # 将3D点投影到鱼眼图像平面
         map_x, map_y = self._project_to_fisheye(points_3d)
@@ -84,11 +112,25 @@ class FisheyeUnwarper:
         map_x = map_x.reshape(out_h, out_w).astype(np.float32)
         map_y = map_y.reshape(out_h, out_w).astype(np.float32)
 
-        # 对超出输入范围的点进行掩码（设为-1使remap时产生黑色）
+        # 对超出输入范围或超出摄像头FOV的点进行掩码（设为-1使remap时产生黑色）
         in_w, in_h = self.input_size
-        mask = (map_x < 0) | (map_x >= in_w) | (map_y < 0) | (map_y >= in_h)
+        mask = (
+            (map_x < 0)
+            | (map_x >= in_w)
+            | (map_y < 0)
+            | (map_y >= in_h)
+            | outside_fov  # 超出摄像头视场角的点直接置黑
+        )
         map_x[mask] = -1
         map_y[mask] = -1
+
+        logger.debug(
+            "%s展开器映射表: 有效像素 %d/%d (%.1f%%)",
+            "后摄" if self.is_rear else "前摄",
+            int((~mask).sum()),
+            out_w * out_h,
+            100.0 * (~mask).sum() / (out_w * out_h),
+        )
 
         return map_x, map_y
 
@@ -149,8 +191,9 @@ def create_unwarper_pair(
 ) -> tuple[FisheyeUnwarper, FisheyeUnwarper]:
     """创建前后摄像头的展开器对
 
-    每个展开器输出宽度为 output_width（对应各自覆盖的经度范围），
-    全景拼接时将两者横向拼接并融合重叠区域。
+    前摄像头（is_rear=False）：内容映射到等距柱状图中间区域（经度≈0°）。
+    后摄像头（is_rear=True）：内容映射到等距柱状图两端（经度≈±180°），
+    通过Y轴180°旋转变换消除左右翻转和180°位移，无需拼接器额外平移。
     """
     front_unwarper = FisheyeUnwarper(
         K=front_calib["K"],
@@ -159,6 +202,7 @@ def create_unwarper_pair(
         input_size=front_calib["image_size"],
         output_width=output_width,
         output_height=output_height,
+        is_rear=False,
     )
     rear_unwarper = FisheyeUnwarper(
         K=rear_calib["K"],
@@ -167,6 +211,13 @@ def create_unwarper_pair(
         input_size=rear_calib["image_size"],
         output_width=output_width,
         output_height=output_height,
+        is_rear=True,
     )
-    logger.info(f"展开器创建完成: 输出分辨率 {output_width}x{output_height}")
+    logger.info(
+        "展开器创建完成: 输出分辨率 %dx%d, 前摄FOV=%.1f°, 后摄FOV=%.1f° (is_rear=True)",
+        output_width,
+        output_height,
+        front_fov,
+        rear_fov,
+    )
     return front_unwarper, rear_unwarper

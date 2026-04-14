@@ -72,7 +72,11 @@ addopts = "-v --tb=short"
 # ── Coverage ──────────────────────────────────────────────────
 [tool.coverage.run]
 source = ["video360"]
-omit = ["video360/__main__.py"]
+omit = [
+    "video360/__main__.py",
+    "video360/gui.py",   # requires display / tkinter
+    "video360/main.py",  # requires cameras and display
+]
 
 [tool.coverage.report]
 show_missing = true
