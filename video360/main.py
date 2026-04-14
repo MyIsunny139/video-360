@@ -29,9 +29,11 @@ def cmd_calibrate(config: AppConfig) -> None:
     capture.open()
 
     logger.info("=== 开始前摄像头标定 ===")
+    assert capture.front._cap is not None, "前摄像头未打开"
     front_data = calibrator.calibrate_from_camera(capture.front._cap)
 
     logger.info("=== 开始后摄像头标定 ===")
+    assert capture.rear._cap is not None, "后摄像头未打开"
     rear_data = calibrator.calibrate_from_camera(capture.rear._cap)
 
     capture.release()
@@ -88,7 +90,7 @@ def cmd_preview(config: AppConfig) -> None:
     if config.output.record:
         out_path = Path(config.output.record_path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        fourcc = cv2.VideoWriter_fourcc(*config.output.record_codec)
+        fourcc = cv2.VideoWriter_fourcc(*config.output.record_codec)  # type: ignore[attr-defined]
         writer = cv2.VideoWriter(
             str(out_path),
             fourcc,

@@ -1,5 +1,7 @@
 """配置管理模块 - 加载和验证项目配置"""
 
+from __future__ import annotations
+
 import json
 from dataclasses import dataclass
 from pathlib import Path

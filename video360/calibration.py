@@ -1,7 +1,10 @@
 """鱼眼相机标定模块 - 棋盘格标定与畸变参数计算"""
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
@@ -20,7 +23,9 @@ class FisheyeCalibrator:
         self.square_size = config.square_size_mm
 
         # 准备3D世界坐标点
-        self.obj_point = np.zeros((self.board_rows * self.board_cols, 1, 3), dtype=np.float64)
+        self.obj_point: np.ndarray = np.zeros(
+            (self.board_rows * self.board_cols, 1, 3), dtype=np.float64
+        )
         self.obj_point[:, 0, :2] = (
             np.mgrid[0 : self.board_rows, 0 : self.board_cols].T.reshape(-1, 2) * self.square_size
         )
@@ -30,9 +35,9 @@ class FisheyeCalibrator:
 
         按 's' 保存当前帧用于标定，按 'q' 结束采集并计算。
         """
-        obj_points = []
-        img_points = []
-        img_shape = None
+        obj_points: list[Any] = []
+        img_points: list[Any] = []
+        img_shape: tuple[int, int] | None = None
 
         logger.info(
             f"开始标定采集 (需要 {self.config.num_samples} 张图片)。"
@@ -46,7 +51,7 @@ class FisheyeCalibrator:
 
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             if img_shape is None:
-                img_shape = gray.shape[::-1]
+                img_shape = (gray.shape[1], gray.shape[0])
 
             found, corners = cv2.findChessboardCorners(
                 gray,
@@ -54,7 +59,7 @@ class FisheyeCalibrator:
                 cv2.CALIB_CB_ADAPTIVE_THRESH + cv2.CALIB_CB_NORMALIZE_IMAGE,
             )
 
-            display = frame.copy()
+            display = frame.copy()  # type: ignore[union-attr]
             if found:
                 cv2.drawChessboardCorners(
                     display, (self.board_rows, self.board_cols), corners, found
@@ -91,17 +96,17 @@ class FisheyeCalibrator:
         if len(obj_points) < 5:
             raise RuntimeError(f"标定图片不足 (仅采集 {len(obj_points)} 张，至少需要5张)")
 
-        return self._compute_calibration(obj_points, img_points, img_shape)
+        return self._compute_calibration(obj_points, img_points, img_shape)  # type: ignore[arg-type]
 
     def calibrate_from_images(self, image_dir: str) -> dict:
         """从本地图片目录进行离线标定"""
-        obj_points = []
-        img_points = []
-        img_shape = None
+        obj_points: list[Any] = []
+        img_points: list[Any] = []
+        img_shape: tuple[int, int] | None = None
 
         image_path = Path(image_dir)
         patterns = ["*.jpg", "*.jpeg", "*.png", "*.bmp"]
-        files = []
+        files: list[Any] = []
         for pat in patterns:
             files.extend(image_path.glob(pat))
         files.sort()
@@ -112,7 +117,7 @@ class FisheyeCalibrator:
                 continue
             gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
             if img_shape is None:
-                img_shape = gray.shape[::-1]
+                img_shape = (gray.shape[1], gray.shape[0])
 
             found, corners = cv2.findChessboardCorners(
                 gray,
@@ -134,7 +139,7 @@ class FisheyeCalibrator:
         if len(obj_points) < 5:
             raise RuntimeError(f"可用标定图片不足 (仅找到 {len(obj_points)} 张)")
 
-        return self._compute_calibration(obj_points, img_points, img_shape)
+        return self._compute_calibration(obj_points, img_points, img_shape)  # type: ignore[arg-type]
 
     def _compute_calibration(
         self,

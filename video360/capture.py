@@ -1,5 +1,7 @@
 """相机采集模块 - 管理摄像头的打开、读帧和释放"""
 
+from __future__ import annotations
+
 import cv2
 import numpy as np
 
