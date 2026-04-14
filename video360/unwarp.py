@@ -124,12 +124,13 @@ class FisheyeUnwarper:
         map_x[mask] = -1
         map_y[mask] = -1
 
+        valid_count = int((~mask).sum())
         logger.debug(
             "%s展开器映射表: 有效像素 %d/%d (%.1f%%)",
             "后摄" if self.is_rear else "前摄",
-            int((~mask).sum()),
+            valid_count,
             out_w * out_h,
-            100.0 * (~mask).sum() / (out_w * out_h),
+            100.0 * valid_count / (out_w * out_h),
         )
 
         return map_x, map_y

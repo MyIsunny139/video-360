@@ -61,24 +61,24 @@ class PanoramaStitcher:
         overlap_px = max(1, int(w * (overlap_degrees / 2.0) / 360.0))
 
         # 融合带宽：取用户配置和FOV重叠宽度的较大值，确保拼接缝被平滑覆盖
-        bw = max(self.blend_width, overlap_px)
+        effective_blend_width = max(self.blend_width, overlap_px)
         # 不超过前摄像头覆盖范围的一半
-        bw = min(bw, front_span // 2)
+        effective_blend_width = min(effective_blend_width, front_span // 2)
 
         # 前摄像头权重: 中间为1，向两边渐变到0
         mask = np.zeros((h, w), dtype=np.float32)
 
         # 中心区域权重为1
-        mask[:, front_start + bw : front_end - bw] = 1.0
+        mask[:, front_start + effective_blend_width : front_end - effective_blend_width] = 1.0
 
         # 左侧融合带
-        if bw > 0:
-            ramp = np.linspace(0, 1, bw, dtype=np.float32)
-            mask[:, front_start : front_start + bw] = ramp[np.newaxis, :]
+        if effective_blend_width > 0:
+            ramp = np.linspace(0, 1, effective_blend_width, dtype=np.float32)
+            mask[:, front_start : front_start + effective_blend_width] = ramp[np.newaxis, :]
 
             # 右侧融合带
-            ramp_r = np.linspace(1, 0, bw, dtype=np.float32)
-            mask[:, front_end - bw : front_end] = ramp_r[np.newaxis, :]
+            ramp_r = np.linspace(1, 0, effective_blend_width, dtype=np.float32)
+            mask[:, front_end - effective_blend_width : front_end] = ramp_r[np.newaxis, :]
 
         result: np.ndarray = mask
         return result
